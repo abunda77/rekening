@@ -15,7 +15,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 #[Layout('layouts.agent')]
-#[Title('Agent Dashboard')]
+#[Title('User Dashboard')]
 class Dashboard extends Component
 {
     use WithPagination;

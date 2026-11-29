@@ -24,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [LogActivity::class]);
 
         $middleware->redirectGuestsTo(function ($request) {
-            if ($request->is('agent*')) {
+            if ($request->is('agent*') || $request->is('user*')) {
                 return route('agent.login');
             }
 
@@ -32,7 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $middleware->redirectUsersTo(function ($request) {
-            if (request()->is('agent*') || Auth::guard('agent')->check()) {
+            if (request()->is('agent*') || request()->is('user*') || Auth::guard('agent')->check()) {
                 return route('agent.dashboard');
             }
 

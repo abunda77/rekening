@@ -24,7 +24,7 @@ test('agent dashboard shows its own company accounts', function () {
         'status' => 'aktif',
     ]);
 
-    $response = actingAs($agent, 'agent')->get('/agent/dashboard');
+    $response = actingAs($agent, 'agent')->get('/user/dashboard');
 
     $response->assertOk();
     $response->assertSee('Rekening PT');
@@ -47,7 +47,7 @@ test('agent dashboard hides company accounts of other agents', function () {
         'account_number' => '9999900000002',
     ]);
 
-    $response = actingAs($agent, 'agent')->get('/agent/dashboard');
+    $response = actingAs($agent, 'agent')->get('/user/dashboard');
 
     $response->assertOk();
     $response->assertDontSee('PT Milik Agent Lain');

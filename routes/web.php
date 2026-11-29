@@ -84,10 +84,14 @@ Route::middleware(['auth', 'verified'])->prefix('rekening')->group(function () {
     })->name('rekening.backups.download')->middleware(['role:Super Admin']);
 });
 
-// Agent Portal Routes
-Route::prefix('agent')->name('agent.')->group(function () {
+// User Portal Routes (guard: agent)
+Route::prefix('user')->name('agent.')->group(function () {
     Route::get('/login', AgentLogin::class)->middleware('guest:agent')->name('login');
     Route::get('/dashboard', AgentDashboard::class)->middleware('auth:agent')->name('dashboard');
+});
+
+// Agent Portal Routes
+Route::prefix('agent')->name('agent.')->group(function () {
     Route::get('/help-desk', HelpDesk::class)->middleware('auth:agent')->name('help-desk');
     Route::get('/shipment', Shipment::class)->middleware('auth:agent')->name('shipment');
 });
