@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\AccountFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Account extends Model
 {
-    /** @use HasFactory<\Database\Factories\AccountFactory> */
+    /** @use HasFactory<AccountFactory> */
     use HasFactory, HasUuids;
 
     /**
@@ -32,6 +33,7 @@ class Account extends Model
         'is_vip',
         'mobile_banking',
         'cover_buku',
+        'documents',
     ];
 
     /**
@@ -45,6 +47,7 @@ class Account extends Model
             'opening_date' => 'date',
             'expired_on' => 'date',
             'is_vip' => 'boolean',
+            'documents' => 'array',
         ];
     }
 

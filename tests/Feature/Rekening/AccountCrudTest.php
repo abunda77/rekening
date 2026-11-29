@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -273,4 +274,139 @@ it('validates cover book image', function () {
         ->set('cover_buku', $file)
         ->call('save')
         ->assertHasErrors(['cover_buku']);
+});
+
+it('stores multiple PDF and image documents on an account', function () {
+    Storage::fake('public');
+
+    Livewire::actingAs($this->user)
+        ->test(AccountCrud::class)
+        ->call('openModal')
+        ->set('customer_id', $this->customer->id)
+        ->set('bank_name', 'BCA')
+        ->set('account_number', '4444555566')
+        ->set('documents', [
+            UploadedFile::fake()->create('npwp.pdf', 120, 'application/pdf'),
+            UploadedFile::fake()->image('buku-tabungan.jpg'),
+        ])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $account = Account::query()->where('account_number', '4444555566')->firstOrFail();
+
+    expect($account->documents)->toHaveCount(2)
+        ->and($account->documents[0])->toStartWith('accounts/documents/')
+        ->and($account->documents[0])->toContain('npwp.pdf');
+
+    Storage::disk('public')->assertExists($account->documents);
+});
+
+it('rejects account documents that are not PDF or image', function () {
+    Storage::fake('public');
+
+    Livewire::actingAs($this->user)
+        ->test(AccountCrud::class)
+        ->call('openModal')
+        ->set('customer_id', $this->customer->id)
+        ->set('bank_name', 'BCA')
+        ->set('account_number', '4444555577')
+        ->set('documents', [UploadedFile::fake()->create('script.txt', 10, 'text/plain')])
+        ->call('save')
+        ->assertHasErrors(['documents.0']);
+
+    expect(Account::query()->where('account_number', '4444555577')->exists())->toBeFalse();
+});
+
+it('removes an account document and deletes only that file', function () {
+    Storage::fake('public');
+
+    $otherFile = 'ktp/victim.jpg';
+    Storage::disk('public')->put($otherFile, 'dummy');
+
+    $document = 'accounts/documents/abc12345_npwp.pdf';
+    Storage::disk('public')->put($document, 'dummy');
+
+    $account = Account::factory()->create([
+        'customer_id' => $this->customer->id,
+        'account_number' => '4444555588',
+        'expired_on' => null,
+        'documents' => [$document],
+    ]);
+
+    Livewire::actingAs($this->user)
+        ->test(AccountCrud::class)
+        ->call('openModal', $account->id)
+        ->call('removeExistingDocument', 0)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Storage::disk('public')->assertMissing($document);
+    Storage::disk('public')->assertExists($otherFile);
+
+    expect($account->fresh()->documents)->toBeNull();
+});
+
+it('rejects browser side changes to locked account document state', function () {
+    $account = Account::factory()->create([
+        'customer_id' => $this->customer->id,
+        'account_number' => '4444555599',
+        'documents' => ['accounts/documents/aaa_npwp.pdf'],
+    ]);
+
+    expect(fn () => Livewire::actingAs($this->user)
+        ->test(AccountCrud::class)
+        ->set('existingDocuments', ['accounts/documents/other.pdf']))
+        ->toThrow(CannotUpdateLockedPropertyException::class)
+        ->and(fn () => Livewire::actingAs($this->user)
+            ->test(AccountCrud::class)
+            ->set('editId', $account->id))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
+});
+
+it('derives an account document extension from the detected content type', function () {
+    Storage::fake('public');
+
+    // A real JPEG whose uploaded name claims to be an executable.
+    $spoofed = UploadedFile::fake()->image('laporan.exe')->mimeType('image/jpeg');
+
+    Livewire::actingAs($this->user)
+        ->test(AccountCrud::class)
+        ->call('openModal')
+        ->set('customer_id', $this->customer->id)
+        ->set('bank_name', 'BCA')
+        ->set('account_number', '4444555600')
+        ->set('documents', [$spoofed])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $path = Account::query()->where('account_number', '4444555600')->firstOrFail()->documents[0];
+
+    expect($path)->toEndWith('.jpg')
+        ->and($path)->not->toContain('.exe');
+
+    Storage::disk('public')->assertExists($path);
+});
+
+it('never deletes files outside the account document folder when removing an account', function () {
+    Storage::fake('public');
+
+    $foreign = 'ktp/legacy.jpg';
+    Storage::disk('public')->put($foreign, 'dummy');
+
+    $document = 'accounts/documents/legacy_npwp.pdf';
+    Storage::disk('public')->put($document, 'dummy');
+
+    $account = Account::factory()->create([
+        'customer_id' => $this->customer->id,
+        'account_number' => '4444555611',
+        'documents' => [$document, $foreign],
+    ]);
+
+    Livewire::actingAs($this->user)
+        ->test(AccountCrud::class)
+        ->call('confirmDelete', $account->id)
+        ->call('delete');
+
+    Storage::disk('public')->assertMissing($document);
+    Storage::disk('public')->assertExists($foreign);
 });

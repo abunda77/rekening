@@ -363,6 +363,48 @@
                         @endif
                     </flux:field>
 
+                    <flux:field>
+                        <flux:label>Dokumen Pendukung (PDF / Gambar)</flux:label>
+                        <flux:input type="file" wire:model="documents" accept="application/pdf,image/*" multiple />
+                        <flux:description>
+                            Bisa pilih beberapa file sekaligus. Maksimal {{ \App\Services\AccountDocumentStore::MAX_DOCUMENTS }} dokumen, 5 MB per file (PDF, JPG, PNG, WEBP).
+                        </flux:description>
+                        <flux:error name="documents" />
+                        @foreach ($errors->get('documents.*') as $messages)
+                            <flux:text class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $messages[0] }}</flux:text>
+                        @endforeach
+                        @if ($existingDocuments !== [] || $documents !== [])
+                            <ul class="mt-2 divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">
+                                @foreach ($existingDocuments as $index => $path)
+                                    <li wire:key="existing-document-{{ md5($path) }}"
+                                        class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                                        <a href="{{ asset('storage/'.$path) }}" target="_blank" rel="noopener"
+                                            class="flex min-w-0 items-center gap-2 text-blue-600 hover:underline dark:text-blue-400">
+                                            <flux:icon :name="\App\Services\AccountDocumentStore::isImage($path) ? 'photo' : 'document-text'" class="h-4 w-4 shrink-0" />
+                                            <span class="truncate">{{ \App\Services\AccountDocumentStore::name($path) }}</span>
+                                        </a>
+                                        <flux:button type="button" size="sm" variant="ghost" icon="trash"
+                                            class="text-red-500 hover:text-red-700" title="Hapus dokumen"
+                                            wire:click="removeExistingDocument({{ $index }})" />
+                                    </li>
+                                @endforeach
+                                @foreach ($documents as $index => $file)
+                                    <li wire:key="new-document-{{ $index }}"
+                                        class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                                        <span class="flex min-w-0 items-center gap-2 text-zinc-600 dark:text-zinc-300">
+                                            <flux:icon name="arrow-up-tray" class="h-4 w-4 shrink-0" />
+                                            <span class="truncate">{{ $file->getClientOriginalName() }}</span>
+                                            <flux:badge size="sm" color="blue">Baru</flux:badge>
+                                        </span>
+                                        <flux:button type="button" size="sm" variant="ghost" icon="x-mark"
+                                            class="text-red-500 hover:text-red-700" title="Batalkan file"
+                                            wire:click="removeNewDocument({{ $index }})" />
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </flux:field>
+
                     <div class="flex justify-end gap-3 pt-4">
                         <flux:button wire:click="closeModal" variant="ghost">Batal</flux:button>
                         <flux:button type="submit" variant="primary">
@@ -533,6 +575,21 @@
                                 <span class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Cover Buku Tabungan</span>
                                 <div class="mt-2">
                                     <img src="{{ asset('storage/' . $viewingAccount->cover_buku) }}" class="max-h-64 w-auto rounded-lg border border-zinc-200 object-cover dark:border-zinc-700" alt="Cover Buku">
+                                </div>
+                            </div>
+                        @endif
+
+                        @if($viewingAccount->documents)
+                            <div class="md:col-span-2 space-y-1">
+                                <span class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Dokumen Pendukung</span>
+                                <div class="mt-2 space-y-2">
+                                    @foreach($viewingAccount->documents as $path)
+                                        <a href="{{ asset('storage/' . $path) }}" target="_blank" rel="noopener"
+                                            class="flex items-center gap-2 text-sm text-blue-600 hover:underline dark:text-blue-400">
+                                            <flux:icon :name="\App\Services\AccountDocumentStore::isImage($path) ? 'photo' : 'document-text'" class="h-4 w-4 shrink-0" />
+                                            <span class="truncate">{{ \App\Services\AccountDocumentStore::name($path) }}</span>
+                                        </a>
+                                    @endforeach
                                 </div>
                             </div>
                         @endif

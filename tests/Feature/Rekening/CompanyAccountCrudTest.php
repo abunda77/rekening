@@ -7,6 +7,9 @@ use App\Models\CompanyAccount;
 use App\Models\Customer;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -248,4 +251,228 @@ it('displays opening and expiry dates in the company account table', function ()
         ->assertSee('Tanggal Berakhir')
         ->assertSee('01 Jul 2026')
         ->assertSee('31 Jul 2026');
+});
+
+it('stores multiple PDF and image documents as an array', function () {
+    Storage::fake('public');
+
+    Livewire::actingAs($this->user)
+        ->test(CompanyAccountCrud::class)
+        ->call('openModal')
+        ->set('company_name', 'PT Dokumen Lengkap')
+        ->set('bank_name', 'BCA')
+        ->set('account_number', '5555666677')
+        ->set('documents', [
+            UploadedFile::fake()->create('npwp.pdf', 120, 'application/pdf'),
+            UploadedFile::fake()->image('ktp-direktur.jpg'),
+        ])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $account = CompanyAccount::query()->where('account_number', '5555666677')->firstOrFail();
+
+    expect($account->documents)->toHaveCount(2)
+        ->and($account->documents[0])->toContain('npwp.pdf')
+        ->and($account->documents[1])->toContain('ktp-direktur.jpg');
+
+    Storage::disk('public')->assertExists($account->documents);
+});
+
+it('rejects documents that are not PDF or image', function () {
+    Storage::fake('public');
+
+    Livewire::actingAs($this->user)
+        ->test(CompanyAccountCrud::class)
+        ->call('openModal')
+        ->set('company_name', 'PT Dokumen Salah')
+        ->set('bank_name', 'BCA')
+        ->set('account_number', '5555666688')
+        ->set('documents', [UploadedFile::fake()->create('script.txt', 10, 'text/plain')])
+        ->call('save')
+        ->assertHasErrors(['documents.0']);
+
+    expect(CompanyAccount::query()->where('account_number', '5555666688')->exists())->toBeFalse();
+});
+
+it('limits the number of stored documents per company account', function () {
+    Storage::fake('public');
+
+    $documents = collect(range(1, 5))
+        ->map(fn (int $index) => UploadedFile::fake()->create("dokumen-{$index}.pdf", 10, 'application/pdf'))
+        ->all();
+
+    Livewire::actingAs($this->user)
+        ->test(CompanyAccountCrud::class)
+        ->call('openModal')
+        ->set('company_name', 'PT Dokumen Banyak')
+        ->set('bank_name', 'BCA')
+        ->set('account_number', '5555666699')
+        ->set('documents', $documents)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $account = CompanyAccount::query()->where('account_number', '5555666699')->firstOrFail();
+
+    Livewire::actingAs($this->user)
+        ->test(CompanyAccountCrud::class)
+        ->call('openModal', $account->id)
+        ->set('documents', [UploadedFile::fake()->create('dokumen-6.pdf', 10, 'application/pdf')])
+        ->call('save')
+        ->assertHasErrors(['documents']);
+
+    expect($account->fresh()->documents)->toHaveCount(5);
+});
+
+it('removes a stored document and deletes it from disk', function () {
+    Storage::fake('public');
+
+    $path = 'company-accounts/documents/abc12345_npwp.pdf';
+    Storage::disk('public')->put($path, 'dummy');
+
+    $account = CompanyAccount::factory()->create([
+        'account_number' => '5555666700',
+        'expired_on' => null,
+        'documents' => [$path],
+    ]);
+
+    Livewire::actingAs($this->user)
+        ->test(CompanyAccountCrud::class)
+        ->call('openModal', $account->id)
+        ->assertSet('existingDocuments', [$path])
+        ->call('removeExistingDocument', 0)
+        ->assertSet('existingDocuments', [])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Storage::disk('public')->assertMissing($path);
+    expect($account->fresh()->documents)->toBeNull();
+});
+
+it('keeps existing documents when adding a new one on edit', function () {
+    Storage::fake('public');
+
+    $path = 'company-accounts/documents/def67890_akta.pdf';
+    Storage::disk('public')->put($path, 'dummy');
+
+    $account = CompanyAccount::factory()->create([
+        'account_number' => '5555666711',
+        'expired_on' => null,
+        'documents' => [$path],
+    ]);
+
+    Livewire::actingAs($this->user)
+        ->test(CompanyAccountCrud::class)
+        ->call('openModal', $account->id)
+        ->set('documents', [UploadedFile::fake()->create('sk-kemenkumham.pdf', 10, 'application/pdf')])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $documents = $account->fresh()->documents;
+
+    expect($documents)->toHaveCount(2)
+        ->and($documents[0])->toBe($path)
+        ->and($documents[1])->toContain('sk-kemenkumham.pdf');
+
+    Storage::disk('public')->assertExists($path);
+    Storage::disk('public')->assertExists($documents[1]);
+});
+
+it('rejects browser side changes to locked document state', function () {
+    $account = CompanyAccount::factory()->create([
+        'account_number' => '5555666722',
+        'expired_on' => null,
+        'documents' => ['company-accounts/documents/aaa_npwp.pdf'],
+    ]);
+
+    expect(fn () => Livewire::actingAs($this->user)
+        ->test(CompanyAccountCrud::class)
+        ->set('existingDocuments', ['company-accounts/documents/anything-else.pdf']))
+        ->toThrow(CannotUpdateLockedPropertyException::class)
+        ->and(fn () => Livewire::actingAs($this->user)
+            ->test(CompanyAccountCrud::class)
+            ->set('editId', $account->id))
+        ->toThrow(CannotUpdateLockedPropertyException::class)
+        ->and(fn () => Livewire::actingAs($this->user)
+            ->test(CompanyAccountCrud::class)
+            ->set('deleteId', $account->id))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
+});
+
+it('only deletes documents stored on the edited account', function () {
+    Storage::fake('public');
+
+    $otherFile = 'ktp/victim.jpg';
+    Storage::disk('public')->put($otherFile, 'dummy');
+
+    $document = 'company-accounts/documents/abc12345_npwp.pdf';
+    Storage::disk('public')->put($document, 'dummy');
+
+    $account = CompanyAccount::factory()->create([
+        'account_number' => '5555666733',
+        'expired_on' => null,
+        'documents' => [$document],
+    ]);
+
+    Livewire::actingAs($this->user)
+        ->test(CompanyAccountCrud::class)
+        ->call('openModal', $account->id)
+        ->call('removeExistingDocument', 0)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Storage::disk('public')->assertMissing($document);
+    Storage::disk('public')->assertExists($otherFile);
+
+    expect($account->fresh()->documents)->toBeNull();
+});
+
+it('derives the stored document extension from the detected content type', function () {
+    Storage::fake('public');
+
+    // A real JPEG whose uploaded name claims to be an executable.
+    $spoofed = UploadedFile::fake()->image('laporan.exe')->mimeType('image/jpeg');
+
+    Livewire::actingAs($this->user)
+        ->test(CompanyAccountCrud::class)
+        ->call('openModal')
+        ->set('company_name', 'PT Ekstensi Aman')
+        ->set('bank_name', 'BCA')
+        ->set('account_number', '5555666744')
+        ->set('documents', [$spoofed])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $documents = CompanyAccount::query()->where('account_number', '5555666744')->firstOrFail()->documents;
+
+    expect($documents)->toHaveCount(1)
+        ->and($documents[0])->toEndWith('.jpg')
+        ->and($documents[0])->not->toContain('.exe')
+        ->and($documents[0])->toStartWith('company-accounts/documents/');
+
+    Storage::disk('public')->assertExists($documents);
+});
+
+it('never deletes files outside the document folder when removing an account', function () {
+    Storage::fake('public');
+
+    $foreign = 'ktp/legacy.jpg';
+    Storage::disk('public')->put($foreign, 'dummy');
+
+    $document = 'company-accounts/documents/legacy_npwp.pdf';
+    Storage::disk('public')->put($document, 'dummy');
+
+    // A row written before paths were constrained by the feature folder.
+    $account = CompanyAccount::factory()->create([
+        'account_number' => '5555666755',
+        'expired_on' => null,
+        'documents' => [$document, $foreign],
+    ]);
+
+    Livewire::actingAs($this->user)
+        ->test(CompanyAccountCrud::class)
+        ->call('confirmDelete', $account->id)
+        ->call('delete');
+
+    Storage::disk('public')->assertMissing($document);
+    Storage::disk('public')->assertExists($foreign);
 });

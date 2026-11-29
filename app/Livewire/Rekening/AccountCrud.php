@@ -6,9 +6,13 @@ use App\Models\Account;
 use App\Models\Agent;
 use App\Models\AgentSupplier;
 use App\Models\Customer;
+use App\Services\AccountDocumentStore;
 use App\Services\AccountListQuery;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -19,6 +23,9 @@ use Livewire\WithPagination;
 class AccountCrud extends Component
 {
     use WithFileUploads, WithPagination;
+
+    /** Folder on the public disk holding account documents. */
+    public const DOCUMENT_DIRECTORY = 'accounts/documents';
 
     public string $search = '';
 
@@ -35,6 +42,7 @@ class AccountCrud extends Component
     public string $filterAgentSupplier = '';
 
     // Form fields
+    #[Locked]
     public ?string $editId = null;
 
     public string $customer_id = '';
@@ -66,6 +74,13 @@ class AccountCrud extends Component
 
     public $cover_buku; // File upload property
 
+    /** New document uploads (PDF or image) waiting to be stored. @var array<int, \Illuminate\Http\UploadedFile> */
+    public array $documents = [];
+
+    /** Documents already stored for the account being edited. @var list<string> */
+    #[Locked]
+    public array $existingDocuments = [];
+
     public string $status = 'aktif';
 
     public bool $is_vip = false;
@@ -74,6 +89,7 @@ class AccountCrud extends Component
 
     public bool $showDeleteModal = false;
 
+    #[Locked]
     public ?string $deleteId = null;
 
     // Bulk Delete
@@ -86,6 +102,7 @@ class AccountCrud extends Component
     // View Modal
     public bool $showViewModal = false;
 
+    #[Locked]
     public ?Account $viewingAccount = null;
 
     public function getBanksProperty(): array
@@ -127,6 +144,7 @@ class AccountCrud extends Component
             'note' => 'nullable|string',
             'mobile_banking' => 'nullable|string',
             'cover_buku' => 'nullable|image|max:2048', // 2MB Max
+            ...AccountDocumentStore::rules(),
             'status' => 'required|in:aktif,bermasalah,nonaktif',
         ];
     }
@@ -165,7 +183,7 @@ class AccountCrud extends Component
     {
         $this->resetValidation();
         $this->editId = $id;
-        $this->reset(['showNewSupplierForm', 'new_supplier_name', 'new_supplier_contact']);
+        $this->reset(['showNewSupplierForm', 'new_supplier_name', 'new_supplier_contact', 'documents', 'existingDocuments']);
 
         if ($id) {
             $account = Account::findOrFail($id);
@@ -181,6 +199,7 @@ class AccountCrud extends Component
             $this->mobile_banking = $account->mobile_banking ?? '';
             $this->status = $account->status;
             $this->is_vip = $account->is_vip;
+            $this->existingDocuments = array_values($account->documents ?? []);
         } else {
             $this->reset(['customer_id', 'agent_id', 'agent_supplier_id', 'bank_name', 'branch', 'account_number', 'opening_date', 'expired_on', 'note', 'mobile_banking', 'cover_buku']);
             $this->status = 'aktif';
@@ -193,7 +212,7 @@ class AccountCrud extends Component
     public function closeModal(): void
     {
         $this->showModal = false;
-        $this->reset(['editId', 'customer_id', 'agent_id', 'agent_supplier_id', 'bank_name', 'branch', 'account_number', 'opening_date', 'expired_on', 'note', 'mobile_banking', 'status', 'is_vip', 'cover_buku']);
+        $this->reset(['editId', 'customer_id', 'agent_id', 'agent_supplier_id', 'bank_name', 'branch', 'account_number', 'opening_date', 'expired_on', 'note', 'mobile_banking', 'status', 'is_vip', 'cover_buku', 'documents', 'existingDocuments']);
         $this->reset(['showNewSupplierForm', 'new_supplier_name', 'new_supplier_contact']);
         $this->resetValidation();
     }
@@ -228,6 +247,29 @@ class AccountCrud extends Component
     {
         $this->validate();
 
+        $account = $this->editId !== null ? Account::query()->findOrFail($this->editId) : null;
+
+        // Which files may be deleted is decided from what the database stores for this
+        // account, never from the document list sent back by the browser.
+        $stored = AccountDocumentStore::paths($account?->documents ?? [], self::DOCUMENT_DIRECTORY);
+        $kept = array_values(array_intersect(
+            $stored,
+            AccountDocumentStore::paths($this->existingDocuments, self::DOCUMENT_DIRECTORY)
+        ));
+        $discarded = array_values(array_diff($stored, $kept));
+
+        if (count($kept) + count($this->documents) > AccountDocumentStore::MAX_DOCUMENTS) {
+            $this->addError('documents', 'Maksimal '.AccountDocumentStore::MAX_DOCUMENTS.' dokumen per rekening.');
+
+            return;
+        }
+
+        $documents = $kept;
+
+        foreach ($this->documents as $file) {
+            $documents[] = AccountDocumentStore::store($file, self::DOCUMENT_DIRECTORY);
+        }
+
         $data = [
             'customer_id' => $this->customer_id,
             'agent_id' => $this->agent_id ?: null,
@@ -241,21 +283,54 @@ class AccountCrud extends Component
             'mobile_banking' => $this->mobile_banking ?: null,
             'status' => $this->status,
             'is_vip' => $this->is_vip,
+            'documents' => $documents !== [] ? array_values($documents) : null,
         ];
 
         if ($this->cover_buku) {
             $data['cover_buku'] = $this->cover_buku->store('accounts', 'public');
         }
 
-        if ($this->editId) {
-            Account::findOrFail($this->editId)->update($data);
-            session()->flash('success', 'Rekening berhasil diperbarui.');
-        } else {
-            Account::create($data);
-            session()->flash('success', 'Rekening berhasil ditambahkan.');
+        DB::transaction(function () use ($account, $data): void {
+            if ($account !== null) {
+                $account->update($data);
+            } else {
+                Account::create($data);
+            }
+        });
+
+        // Only remove files once the database write succeeded, so a failed save never
+        // leaves rows pointing at missing files.
+        if ($discarded !== []) {
+            Storage::disk('public')->delete($discarded);
         }
 
+        session()->flash('success', $this->editId
+            ? 'Rekening berhasil diperbarui.'
+            : 'Rekening berhasil ditambahkan.');
+
         $this->closeModal();
+    }
+
+    public function removeExistingDocument(int $index): void
+    {
+        if (! isset($this->existingDocuments[$index])) {
+            return;
+        }
+
+        unset($this->existingDocuments[$index]);
+
+        $this->existingDocuments = array_values($this->existingDocuments);
+    }
+
+    public function removeNewDocument(int $index): void
+    {
+        if (! isset($this->documents[$index])) {
+            return;
+        }
+
+        unset($this->documents[$index]);
+
+        $this->documents = array_values($this->documents);
     }
 
     public function confirmDelete(string $id): void
@@ -267,7 +342,15 @@ class AccountCrud extends Component
     public function delete(): void
     {
         if ($this->deleteId) {
-            Account::findOrFail($this->deleteId)->delete();
+            $account = Account::findOrFail($this->deleteId);
+
+            $paths = AccountDocumentStore::paths($account->documents ?? [], self::DOCUMENT_DIRECTORY);
+
+            if ($paths !== []) {
+                Storage::disk('public')->delete($paths);
+            }
+
+            $account->delete();
             session()->flash('success', 'Rekening berhasil dihapus.');
         }
 

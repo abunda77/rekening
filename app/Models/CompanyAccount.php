@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\CompanyAccountFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CompanyAccount extends Model
 {
-    /** @use HasFactory<\Database\Factories\CompanyAccountFactory> */
+    /** @use HasFactory<CompanyAccountFactory> */
     use HasFactory, HasUuids;
 
     /** @var list<string> */
@@ -26,6 +27,7 @@ class CompanyAccount extends Model
         'mobile_banking',
         'note',
         'cover_buku',
+        'documents',
         'status',
     ];
 
@@ -38,6 +40,7 @@ class CompanyAccount extends Model
         return [
             'opening_date' => 'date',
             'expired_on' => 'date',
+            'documents' => 'array',
         ];
     }
 

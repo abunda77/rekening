@@ -6,9 +6,13 @@ use App\Models\Agent;
 use App\Models\AgentSupplier;
 use App\Models\CompanyAccount;
 use App\Models\Customer;
+use App\Services\AccountDocumentStore;
 use App\Services\CompanyAccountListQuery;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -19,6 +23,9 @@ use Livewire\WithPagination;
 class CompanyAccountCrud extends Component
 {
     use WithFileUploads, WithPagination;
+
+    /** Folder on the public disk holding company account documents. */
+    public const DOCUMENT_DIRECTORY = 'company-accounts/documents';
 
     public string $search = '';
 
@@ -34,6 +41,7 @@ class CompanyAccountCrud extends Component
 
     public int $perPage = 10;
 
+    #[Locked]
     public ?string $editId = null;
 
     public string $customer_id = '';
@@ -67,6 +75,13 @@ class CompanyAccountCrud extends Component
 
     public $cover_buku;
 
+    /** New document uploads (PDF or image) waiting to be stored. @var array<int, \Illuminate\Http\UploadedFile> */
+    public array $documents = [];
+
+    /** Documents already stored for the account being edited. @var list<string> */
+    #[Locked]
+    public array $existingDocuments = [];
+
     public string $status = 'aktif';
 
     public bool $showModal = false;
@@ -75,8 +90,10 @@ class CompanyAccountCrud extends Component
 
     public bool $showDeleteModal = false;
 
+    #[Locked]
     public ?string $deleteId = null;
 
+    #[Locked]
     public ?CompanyAccount $viewingAccount = null;
 
     public function getBanksProperty(): array
@@ -114,6 +131,7 @@ class CompanyAccountCrud extends Component
             'mobile_banking' => 'nullable|string',
             'note' => 'nullable|string',
             'cover_buku' => 'nullable|image|max:2048',
+            ...AccountDocumentStore::rules(),
             'status' => 'required|in:aktif,bermasalah,nonaktif',
         ];
     }
@@ -172,6 +190,7 @@ class CompanyAccountCrud extends Component
             $this->expired_on = $account->expired_on?->format('Y-m-d');
             $this->mobile_banking = $account->mobile_banking ?? '';
             $this->note = $account->note ?? '';
+            $this->existingDocuments = array_values($account->documents ?? []);
             $this->status = $account->status;
         }
 
@@ -217,6 +236,31 @@ class CompanyAccountCrud extends Component
     {
         $this->validate();
 
+        $account = $this->editId !== null
+            ? CompanyAccount::query()->findOrFail($this->editId)
+            : null;
+
+        // Which files may be deleted is decided from what the database stores for this
+        // account, never from the document list sent back by the browser.
+        $stored = AccountDocumentStore::paths($account?->documents ?? [], self::DOCUMENT_DIRECTORY);
+        $kept = array_values(array_intersect(
+            $stored,
+            AccountDocumentStore::paths($this->existingDocuments, self::DOCUMENT_DIRECTORY)
+        ));
+        $discarded = array_values(array_diff($stored, $kept));
+
+        if (count($kept) + count($this->documents) > AccountDocumentStore::MAX_DOCUMENTS) {
+            $this->addError('documents', 'Maksimal '.AccountDocumentStore::MAX_DOCUMENTS.' dokumen per rekening PT.');
+
+            return;
+        }
+
+        $documents = $kept;
+
+        foreach ($this->documents as $file) {
+            $documents[] = AccountDocumentStore::store($file, self::DOCUMENT_DIRECTORY);
+        }
+
         $data = [
             'customer_id' => $this->customer_id ?: null,
             'agent_id' => $this->agent_id ?: null,
@@ -230,19 +274,54 @@ class CompanyAccountCrud extends Component
             'mobile_banking' => $this->mobile_banking ?: null,
             'note' => $this->note ?: null,
             'status' => $this->status,
+            'documents' => $documents !== [] ? array_values($documents) : null,
         ];
 
         if ($this->cover_buku) {
             $data['cover_buku'] = $this->cover_buku->store('company-accounts', 'public');
         }
 
-        CompanyAccount::query()->updateOrCreate(['id' => $this->editId], $data);
+        DB::transaction(function () use ($account, $data): void {
+            if ($account !== null) {
+                $account->update($data);
+            } else {
+                CompanyAccount::query()->create($data);
+            }
+        });
+
+        // Only remove files once the database write succeeded, so a failed save never
+        // leaves rows pointing at missing files.
+        if ($discarded !== []) {
+            Storage::disk('public')->delete($discarded);
+        }
 
         session()->flash('success', $this->editId
             ? 'Rekening PT berhasil diperbarui.'
             : 'Rekening PT berhasil ditambahkan.');
 
         $this->closeModal();
+    }
+
+    public function removeExistingDocument(int $index): void
+    {
+        if (! isset($this->existingDocuments[$index])) {
+            return;
+        }
+
+        unset($this->existingDocuments[$index]);
+
+        $this->existingDocuments = array_values($this->existingDocuments);
+    }
+
+    public function removeNewDocument(int $index): void
+    {
+        if (! isset($this->documents[$index])) {
+            return;
+        }
+
+        unset($this->documents[$index]);
+
+        $this->documents = array_values($this->documents);
     }
 
     public function view(string $id): void
@@ -266,7 +345,17 @@ class CompanyAccountCrud extends Component
     public function delete(): void
     {
         if ($this->deleteId) {
-            CompanyAccount::findOrFail($this->deleteId)->delete();
+            $account = CompanyAccount::findOrFail($this->deleteId);
+
+            if ($account->documents !== null) {
+                $paths = AccountDocumentStore::paths($account->documents, self::DOCUMENT_DIRECTORY);
+
+                if ($paths !== []) {
+                    Storage::disk('public')->delete($paths);
+                }
+            }
+
+            $account->delete();
             session()->flash('success', 'Rekening PT berhasil dihapus.');
         }
 
@@ -313,6 +402,7 @@ class CompanyAccountCrud extends Component
         $this->reset([
             'customer_id', 'agent_id', 'agent_supplier_id', 'company_name', 'bank_name', 'branch', 'account_number',
             'opening_date', 'expired_on', 'mobile_banking', 'note', 'cover_buku',
+            'documents', 'existingDocuments',
         ]);
         $this->status = 'aktif';
     }
