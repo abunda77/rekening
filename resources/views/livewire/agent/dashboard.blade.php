@@ -226,6 +226,107 @@
                     @endif
                 </div>
             </div>
+
+            <!-- Rekening PT -->
+            @php
+                $ptStatusClasses = [
+                    'aktif' => 'bg-green-100 text-green-700 ring-1 ring-green-600/20 dark:bg-green-900/40 dark:text-green-300 dark:ring-green-500/30',
+                    'bermasalah' => 'bg-amber-100 text-amber-700 ring-1 ring-amber-600/20 dark:bg-amber-900/40 dark:text-amber-300 dark:ring-amber-500/30',
+                    'nonaktif' => 'bg-slate-100 text-slate-600 ring-1 ring-slate-500/20 dark:bg-slate-700/60 dark:text-slate-300 dark:ring-slate-500/30',
+                ];
+            @endphp
+
+            <div class="mt-6 bg-white dark:bg-slate-800 overflow-hidden shadow-sm sm:rounded-xl border border-slate-200 dark:border-slate-700 transition-colors duration-300">
+                <div class="p-6 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="text-lg font-bold text-slate-800 dark:text-white flex items-center">
+                            <svg class="w-5 h-5 mr-2 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 8v-4a1 1 0 011-1h2a1 1 0 011 1v4m-4 0h4" />
+                            </svg>
+                            Rekening PT
+                        </h2>
+                        <span class="px-3 py-1 bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 rounded-full text-xs font-semibold">{{ $companyAccounts->total() }} Records</span>
+                    </div>
+
+                    @if($companyAccounts->isEmpty())
+                        <div class="text-center py-12 bg-slate-50 dark:bg-slate-900/50 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-700">
+                            <div class="bg-white dark:bg-slate-800 p-4 rounded-full shadow-sm inline-block mb-3">
+                                <svg class="h-10 w-10 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 8v-4a1 1 0 011-1h2a1 1 0 011 1v4m-4 0h4" />
+                                </svg>
+                            </div>
+                            <h3 class="mt-2 text-base font-semibold text-slate-900 dark:text-white">Belum ada rekening PT</h3>
+                            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Anda belum memiliki rekening PT yang terdaftar.</p>
+                        </div>
+                    @else
+                        <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                            <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+                                <thead class="bg-slate-50/50 dark:bg-slate-700/50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Perusahaan</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Bank &amp; Cabang</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">No. Rekening</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Nasabah</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Jatuh Tempo</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Status</th>
+                                        <th scope="col" class="px-6 py-3 text-right text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white dark:bg-slate-800 divide-y divide-slate-200 dark:divide-slate-700">
+                                    @foreach($companyAccounts as $companyAccount)
+                                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                                            <td class="px-6 py-4 text-sm font-bold text-slate-900 dark:text-slate-100">{{ $companyAccount->company_name }}</td>
+                                            <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">
+                                                <div class="font-semibold text-slate-800 dark:text-slate-200">{{ $companyAccount->bank_name }}</div>
+                                                @if($companyAccount->branch)
+                                                    <div class="text-xs text-slate-500 dark:text-slate-400">{{ $companyAccount->branch }}</div>
+                                                @endif
+                                            </td>
+                                            <td class="px-6 py-4 text-sm">
+                                                <span class="font-mono text-slate-500 dark:text-sky-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border border-transparent dark:border-slate-700">{{ $companyAccount->account_number }}</span>
+                                            </td>
+                                            <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300">{{ $companyAccount->customer->full_name ?? '-' }}</td>
+                                            <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                                @if($companyAccount->expired_on)
+                                                    <span class="flex items-center {{ $companyAccount->expired_on->isPast() ? 'text-red-600 dark:text-red-400 font-semibold' : '' }}">
+                                                        <svg class="w-3 h-3 mr-1 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                                        </svg>
+                                                        {{ $companyAccount->expired_on->format('d M Y') }}
+                                                    </span>
+                                                @else
+                                                    <span class="text-slate-400 italic">-</span>
+                                                @endif
+                                            </td>
+                                            <td class="px-6 py-4 text-sm">
+                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold capitalize {{ $ptStatusClasses[$companyAccount->status] ?? $ptStatusClasses['nonaktif'] }}">
+                                                    {{ $companyAccount->status }}
+                                                </span>
+                                            </td>
+                                            <td class="px-6 py-4 text-sm text-right">
+                                                <button type="button"
+                                                        wire:click="showCompanyAccountDetail('{{ $companyAccount->id }}')"
+                                                        title="Lihat detail rekening PT"
+                                                        class="inline-flex items-center px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-teal-600 dark:hover:text-teal-400 hover:border-teal-300 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-1 transition-colors">
+                                                    <svg class="h-3.5 w-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                                    </svg>
+                                                    View
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="mt-6">
+                            {{ $companyAccounts->links() }}
+                        </div>
+                    @endif
+                </div>
+            </div>
         </div>
     </main>
 
@@ -493,6 +594,130 @@
                         Print PDF
                     </button>
                 @endif
+                <x-secondary-button wire:click="closeModal">
+                    Tutup
+                </x-secondary-button>
+            </div>
+        </div>
+    </x-modal>
+
+    <!-- Rekening PT Detail Modal -->
+    <x-modal name="company-account-modal" :show="$showCompanyAccountModal" wire:model.live="showCompanyAccountModal" focusable maxWidth="4xl">
+        <div class="p-6 bg-white dark:bg-slate-800 border-t-4 border-teal-500 rounded-t-lg">
+            <h2 class="text-lg font-medium text-slate-900 dark:text-white flex items-center gap-2 mb-1">
+                <svg class="w-5 h-5 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 8v-4a1 1 0 011-1h2a1 1 0 011 1v4m-4 0h4" />
+                </svg>
+                Detail Rekening PT
+            </h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">Informasi lengkap data rekening PT</p>
+
+            @if($selectedCompanyAccount)
+                <div class="grid grid-cols-1 gap-6 md:grid-cols-2 text-left">
+                    <div class="space-y-1">
+                        <span class="text-xs font-bold text-slate-400 dark:text-teal-400 uppercase tracking-widest">No. Rekening</span>
+                        <p class="font-mono text-lg font-bold text-teal-600 dark:text-white">{{ $selectedCompanyAccount->account_number }}</p>
+                    </div>
+
+                    <div class="space-y-1">
+                        <span class="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">Nama PT</span>
+                        <p class="text-base font-bold text-slate-900 dark:text-white">{{ $selectedCompanyAccount->company_name }}</p>
+                    </div>
+
+                    <div class="space-y-1">
+                        <span class="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">Bank &amp; Cabang</span>
+                        <p class="text-base font-bold text-slate-900 dark:text-white">{{ $selectedCompanyAccount->bank_name }}</p>
+                        @if($selectedCompanyAccount->branch)
+                            <p class="text-sm text-slate-500 dark:text-slate-300">{{ $selectedCompanyAccount->branch }}</p>
+                        @endif
+                    </div>
+
+                    <div class="space-y-1">
+                        <span class="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">Status</span>
+                        <div class="mt-1">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold capitalize {{ $ptStatusClasses[$selectedCompanyAccount->status] ?? $ptStatusClasses['nonaktif'] }}">
+                                {{ $selectedCompanyAccount->status }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <span class="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">Nasabah</span>
+                        <p class="text-base font-bold text-slate-900 dark:text-white">{{ $selectedCompanyAccount->customer?->full_name ?? '-' }}</p>
+                        <p class="text-sm text-slate-500 dark:text-slate-300 font-mono">NIK: {{ $selectedCompanyAccount->customer?->nik ?? '-' }}</p>
+                    </div>
+
+                    <div class="space-y-1">
+                        <span class="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">Agent Referral</span>
+                        <p class="text-base font-bold text-slate-900 dark:text-white">{{ $selectedCompanyAccount->agent?->agent_name ?? '-' }}</p>
+                        @if($selectedCompanyAccount->agent)
+                            <p class="text-sm text-slate-500 dark:text-slate-300 font-mono">Kode: {{ $selectedCompanyAccount->agent->agent_code }}</p>
+                        @endif
+                    </div>
+
+                    <div class="space-y-1 md:col-span-2">
+                        <span class="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">Agent Supplier</span>
+                        <p class="text-base text-slate-900 dark:text-white">
+                            {{ $selectedCompanyAccount->agentSupplier?->name ?? '-' }}
+                            @if($selectedCompanyAccount->agentSupplier?->contact_number)
+                                <span class="text-sm text-slate-500 dark:text-slate-400 font-mono">({{ $selectedCompanyAccount->agentSupplier->contact_number }})</span>
+                            @endif
+                        </p>
+                    </div>
+
+                    <div class="space-y-1">
+                        <span class="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">Tanggal Pembukaan</span>
+                        <p class="text-base font-bold text-slate-900 dark:text-white">{{ $selectedCompanyAccount->opening_date ? $selectedCompanyAccount->opening_date->format('d M Y') : '-' }}</p>
+                    </div>
+
+                    <div class="space-y-1">
+                        <span class="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">Tanggal Berakhir</span>
+                        <p class="text-base font-bold text-slate-900 dark:text-white {{ $selectedCompanyAccount->expired_on && $selectedCompanyAccount->expired_on->isPast() ? 'text-red-600 dark:text-red-400' : '' }}">
+                            {{ $selectedCompanyAccount->expired_on ? $selectedCompanyAccount->expired_on->format('d M Y') : '-' }}
+                        </p>
+                    </div>
+
+                    <div class="md:col-span-2 space-y-1">
+                        <span class="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">Mobile Banking</span>
+                        <div class="p-3 bg-slate-50 dark:bg-slate-700/50 rounded-lg border border-slate-100 dark:border-slate-700">
+                            <p class="text-sm font-mono text-slate-900 dark:text-white whitespace-pre-wrap">{{ $selectedCompanyAccount->mobile_banking ?? '-' }}</p>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-2 space-y-1">
+                        <span class="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">Catatan</span>
+                        <p class="text-sm text-slate-900 dark:text-white">{{ $selectedCompanyAccount->note ?? '-' }}</p>
+                    </div>
+
+                    @if($selectedCompanyAccount->cover_buku)
+                        <div class="md:col-span-2 space-y-1">
+                            <span class="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">Cover Buku Tabungan</span>
+                            <div class="mt-2">
+                                <img src="{{ asset('storage/'.$selectedCompanyAccount->cover_buku) }}" alt="Cover buku {{ $selectedCompanyAccount->company_name }}" class="max-h-64 rounded-lg border border-slate-200 shadow-sm dark:border-slate-700">
+                            </div>
+                        </div>
+                    @endif
+
+                    @if($selectedCompanyAccount->documents)
+                        <div class="md:col-span-2 space-y-1">
+                            <span class="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest">Dokumen Pendukung</span>
+                            <div class="mt-2 space-y-2">
+                                @foreach($selectedCompanyAccount->documents as $path)
+                                    <a href="{{ asset('storage/'.$path) }}" target="_blank" rel="noopener"
+                                       class="flex items-center gap-2 text-sm text-teal-600 dark:text-teal-400 hover:underline">
+                                        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                        </svg>
+                                        <span class="truncate">{{ \App\Services\AccountDocumentStore::name($path) }}</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            @endif
+
+            <div class="mt-8 flex justify-end gap-3">
                 <x-secondary-button wire:click="closeModal">
                     Tutup
                 </x-secondary-button>
