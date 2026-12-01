@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\BlockIpAddress;
 use App\Http\Middleware\LogActivity;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,9 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
 
-        // Record every web and API request for the Activity log.
-        $middleware->web(append: [LogActivity::class]);
-        $middleware->api(append: [LogActivity::class]);
+        // Record every web and API request for the Activity log, then reject
+        // requests from blocked IPs so refused attempts are logged as well.
+        $middleware->web(append: [LogActivity::class, BlockIpAddress::class]);
+        $middleware->api(append: [LogActivity::class, BlockIpAddress::class]);
 
         $middleware->redirectGuestsTo(function ($request) {
             if ($request->is('agent*') || $request->is('user*')) {

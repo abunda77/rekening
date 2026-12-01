@@ -283,6 +283,15 @@
                         </x-slot:icon>
                         <span class="nav-item-text">{{ __('Activity') }}</span>
                     </flux:sidebar.item>
+                    <flux:sidebar.item :href="route('rekening.blocked-ips')" :current="request()->routeIs('rekening.blocked-ips')"
+                        wire:navigate>
+                        <x-slot:icon>
+                            <div class="sidebar-icon-wrapper {{ request()->routeIs('rekening.blocked-ips') ? 'active' : '' }}">
+                                @include('flux::icon.no-symbol')
+                            </div>
+                        </x-slot:icon>
+                        <span class="nav-item-text">{{ __('Blocked IPs') }}</span>
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
             @endif
         </flux:sidebar.nav>

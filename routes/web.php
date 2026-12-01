@@ -19,6 +19,7 @@ use App\Livewire\Rekening\AccountStockCrud;
 use App\Livewire\Rekening\ActivityLogCrud;
 use App\Livewire\Rekening\AgentCrud;
 use App\Livewire\Rekening\AgentSupplierCrud;
+use App\Livewire\Rekening\BlockedIpCrud;
 use App\Livewire\Rekening\CardCrud;
 use App\Livewire\Rekening\CompanyAccountCrud;
 use App\Livewire\Rekening\ComplaintCrud;
@@ -73,6 +74,7 @@ Route::middleware(['auth', 'verified'])->prefix('rekening')->group(function () {
     Route::get('/users', UserCrud::class)->name('rekening.users')->middleware(['role:Super Admin']);
     Route::get('/backups', DatabaseBackupCrud::class)->name('rekening.backups')->middleware(['role:Super Admin']);
     Route::get('/activities', ActivityLogCrud::class)->name('rekening.activities')->middleware(['role:Super Admin']);
+    Route::get('/blocked-ips', BlockedIpCrud::class)->name('rekening.blocked-ips')->middleware(['role:Super Admin']);
 
     // Backup download route
     Route::get('/backups/{backup}/download', function (DatabaseBackup $backup) {

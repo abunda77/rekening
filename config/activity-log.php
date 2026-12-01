@@ -40,6 +40,7 @@ return [
         'up',
         'livewire/*',
         'rekening/activities*',
+        'rekening/blocked-ips*',
         'build/*',
         'storage/*',
         'favicon.ico',

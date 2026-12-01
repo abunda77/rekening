@@ -110,7 +110,12 @@
                                     {{ $log->created_at->diffForHumans() }}
                                 </td>
                                 <td class="px-4 py-3 text-center">
-                                    <flux:button wire:click="view({{ $log->id }})" size="sm" variant="ghost" icon="eye" />
+                                    <div class="flex items-center justify-center gap-2">
+                                        <flux:button wire:click="view({{ $log->id }})" size="sm" variant="ghost" icon="eye" />
+                                        <flux:button :href="route('rekening.blocked-ips', ['ip' => $log->ip_address])"
+                                            size="sm" variant="ghost" icon="no-symbol"
+                                            class="text-red-500 hover:text-red-700" />
+                                    </div>
                                 </td>
                             </tr>
                         @empty
