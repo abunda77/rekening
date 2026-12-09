@@ -35,6 +35,9 @@ class ActivityLogCrud extends Component
 
     public ?ActivityLog $viewingLog = null;
 
+    // Clear-all confirmation
+    public bool $showClearModal = false;
+
     public function mount(): void
     {
         $this->authorizeAccess();
@@ -88,6 +91,35 @@ class ActivityLogCrud extends Component
         $this->viewingLog = null;
     }
 
+    public function confirmClearAll(): void
+    {
+        $this->authorizeAccess();
+
+        $this->showClearModal = true;
+    }
+
+    public function cancelClearAll(): void
+    {
+        $this->showClearModal = false;
+    }
+
+    /**
+     * Remove every row of the activity table. Deleted directly rather than
+     * via the model to avoid loading the whole table into memory.
+     */
+    public function clearAll(): void
+    {
+        $this->authorizeAccess();
+
+        ActivityLog::query()->delete();
+
+        $this->showClearModal = false;
+        $this->resetPage();
+        $this->closeViewModal();
+
+        session()->flash('success', 'Riwayat aktivitas berhasil dibersihkan.');
+    }
+
     /**
      * Rows of the activity table, filtered and sorted.
      */
@@ -125,6 +157,7 @@ class ActivityLogCrud extends Component
         return view('livewire.rekening.activity-log-crud', [
             'logs' => $this->getRowsQuery()->paginate($this->perPage),
             'methods' => $this->methods(),
+            'totalLogs' => ActivityLog::count(),
         ]);
     }
 }

@@ -8,6 +8,13 @@
             </flux:text>
         </div>
 
+        {{-- Flash Message --}}
+        @if(session('success'))
+            <flux:callout variant="success">
+                {{ session('success') }}
+            </flux:callout>
+        @endif
+
         {{-- Toolbar Section --}}
         <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-800">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -38,6 +45,9 @@
                     <option value="50">50 / page</option>
                     <option value="100">100 / page</option>
                 </flux:select>
+                <flux:button wire:click="confirmClearAll" variant="danger" icon="trash">
+                    Clear Activity Log
+                </flux:button>
             </div>
         </div>
 
@@ -134,6 +144,18 @@
         <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-800">
             {{ $logs->links() }}
         </div>
+
+        {{-- Clear Confirmation Modal --}}
+        <flux:modal wire:model="showClearModal" name="activity-clear-modal" class="max-w-md">
+            <div class="space-y-6">
+                <flux:heading size="lg">Bersihkan Activity Log</flux:heading>
+                <flux:text>Seluruh {{ number_format($totalLogs, 0, ',', '.') }} riwayat aktivitas akan dihapus permanen dan tidak dapat dikembalikan. Lanjutkan?</flux:text>
+                <div class="flex justify-end gap-3">
+                    <flux:button wire:click="cancelClearAll" variant="ghost">Batal</flux:button>
+                    <flux:button wire:click="clearAll" variant="danger">Hapus Semua</flux:button>
+                </div>
+            </div>
+        </flux:modal>
 
         {{-- View Modal --}}
         <flux:modal wire:model="showViewModal" name="activity-view-modal" class="md:w-full max-w-3xl">

@@ -164,3 +164,31 @@ it('denies access to users without the super admin role', function () {
         ->test(ActivityLogCrud::class)
         ->assertForbidden();
 });
+
+it('clears every activity log after confirmation', function () {
+    createActivityLog();
+    createActivityLog(['ip_address' => '9.9.9.9']);
+
+    Livewire::actingAs($this->admin)
+        ->test(ActivityLogCrud::class)
+        ->assertSee('Clear Activity Log')
+        ->call('confirmClearAll')
+        ->assertSet('showClearModal', true)
+        ->call('clearAll')
+        ->assertSet('showClearModal', false)
+        ->assertSee('Riwayat aktivitas berhasil dibersihkan.');
+
+    expect(ActivityLog::count())->toBe(0);
+});
+
+it('keeps activity logs when clearing is cancelled', function () {
+    createActivityLog();
+
+    Livewire::actingAs($this->admin)
+        ->test(ActivityLogCrud::class)
+        ->call('confirmClearAll')
+        ->call('cancelClearAll')
+        ->assertSet('showClearModal', false);
+
+    expect(ActivityLog::count())->toBe(1);
+});
