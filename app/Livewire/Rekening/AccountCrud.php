@@ -109,6 +109,7 @@ class AccountCrud extends Component
     {
         return [
             'BCA' => 'Bank Central Asia (BCA)',
+	    'BCA Blue' => 'Bank Centar Asie BLUE (BCA BLUE)',
             'BRI' => 'Bank Rakyat Indonesia (BRI)',
             'MANDIRI' => 'Bank Mandiri',
             'BNI' => 'Bank Negara Indonesia (BNI)',
