@@ -105,7 +105,17 @@
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400 whitespace-nowrap font-mono text-xs">
-                                    {{ $log->ip_address }}
+                                    @if($log->ip_address)
+                                        <a href="https://check-host.net/ip-info?host={{ urlencode($log->ip_address) }}"
+                                           target="_blank"
+                                           rel="noopener noreferrer"
+                                           title="Cek info IP di check-host.net"
+                                           class="text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300">
+                                            {{ $log->ip_address }}
+                                        </a>
+                                    @else
+                                        -
+                                    @endif
                                 </td>
                                 <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
                                     {{ $log->user_name ?? 'Guest' }}
